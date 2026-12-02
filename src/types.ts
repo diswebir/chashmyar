@@ -115,6 +115,9 @@ export interface TimerState {
   emergencyHoldProgress: number;
 }
 
+/** Progress of stopping this app's software effects; not pixel verification. */
+export type CaptureState = "off" | "pending" | "released" | "error";
+
 export interface EyeInfo {
   /** Last API attempt: at least one call reported acceptance. */
   gammaSupported: boolean;
@@ -127,6 +130,9 @@ export interface EyeInfo {
   screenFilterStatus: ColorVisionStatus;
   /** Suppress overlay while the fullscreen effect is owned or being acquired. */
   screenFilterCoversOverlay: boolean;
+  /** Manual, session-only request; the next native process starts off. */
+  captureMode: boolean;
+  captureState: CaptureState;
   /** Best-effort OS capture exclusion; not a guarantee for every recorder. */
   captureExcluded: boolean;
   /** interpolated value currently in the GPU LUT */

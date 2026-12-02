@@ -46,6 +46,8 @@ jobs:
         run: npm run test:windows-policy
       - name: Verify filter and persistence stability wiring
         run: npm run test:stability-policy
+      - name: Verify manual capture-mode safety wiring
+        run: npm run test:capture-policy
       - name: Test record compatibility
         run: npm run test:compat
       - name: Test release safety (offline GitHub simulation)

@@ -99,7 +99,9 @@ function mockInitial(): AppSnapshot {
         eye: { ...parsed.eye, gammaAllAccepted: parsed.eye?.gammaAllAccepted ?? parsed.eye?.gammaSupported ?? true,
           colorVisionStatus: parsed.eye?.colorVisionStatus ?? "off",
           screenFilterStatus: parsed.eye?.screenFilterStatus ?? "off",
-          screenFilterCoversOverlay: parsed.eye?.screenFilterCoversOverlay ?? false },
+          screenFilterCoversOverlay: parsed.eye?.screenFilterCoversOverlay ?? false,
+          captureMode: parsed.eye?.captureMode ?? false,
+          captureState: parsed.eye?.captureState ?? "off" },
       };
     }
   } catch {
@@ -136,6 +138,8 @@ function mockInitial(): AppSnapshot {
       colorVisionStatus: "off",
       screenFilterStatus: "off",
       screenFilterCoversOverlay: false,
+      captureMode: false,
+      captureState: "off",
       // A browser preview has no native display-affinity control.
       captureExcluded: false,
       effectiveKelvin: DEFAULT_SETTINGS.eye.kelvin,
@@ -153,6 +157,7 @@ let mock: AppSnapshot = mockInitial();
 // colours. The card explicitly identifies the browser-only preview.
 const mockVisionScenario = new URLSearchParams(window.location.search).get("cvd");
 const mockScreenScenario = new URLSearchParams(window.location.search).get("screen");
+const mockCaptureScenario = new URLSearchParams(window.location.search).get("capture");
 function refreshMockVision() {
   const eye = mock.settings.eye;
   if (!["off", "protanopia", "deuteranopia", "tritanopia"].includes(eye.colorVisionProfile)) eye.colorVisionProfile = "off";
@@ -161,7 +166,7 @@ function refreshMockVision() {
   eye.colorVisionStrength = typeof eye.colorVisionStrength === "number" && Number.isSafeInteger(eye.colorVisionStrength)
     ? Math.min(100, Math.max(0, eye.colorVisionStrength)) : 0;
   if (eye.colorVisionProfile === "off" || eye.colorVisionStrength === 0) mock.eye.colorVisionStatus = "off";
-  else if (eye.colorSafeEnabled && mock.eye.whitelisted) mock.eye.colorVisionStatus = "paused";
+  else if (mock.eye.captureMode || (eye.colorSafeEnabled && mock.eye.whitelisted)) mock.eye.colorVisionStatus = "paused";
   else if (mockVisionScenario === "conflict" || mockVisionScenario === "error" || mockVisionScenario === "restoreError" || mockVisionScenario === "active") {
     mock.eye.colorVisionStatus = mockVisionScenario;
   } else mock.eye.colorVisionStatus = "unsupported";
@@ -171,12 +176,16 @@ function refreshMockVision() {
   // Browser-test-only snapshot: the old matrix may still be owned after the
   // switch is turned off, until the worker confirms release.
   if (mockScreenScenario === "releasing") mock.eye.screenFilterStatus = "active";
-  else if (!eye.coverWindowsMenus || !eye.enabled || !needsScreen) mock.eye.screenFilterStatus = "off";
+  else if (mock.eye.captureMode || !eye.coverWindowsMenus || !eye.enabled || !needsScreen) mock.eye.screenFilterStatus = "off";
   else if (eye.colorSafeEnabled && mock.eye.whitelisted) mock.eye.screenFilterStatus = "paused";
   else if (mockScreenScenario === "active" || mockScreenScenario === "pending" || mockScreenScenario === "conflict" || mockScreenScenario === "error" || mockScreenScenario === "restoreError") {
     mock.eye.screenFilterStatus = mockScreenScenario;
   } else mock.eye.screenFilterStatus = "unsupported";
   mock.eye.screenFilterCoversOverlay = mock.eye.screenFilterStatus === "active" || mock.eye.screenFilterStatus === "pending";
+  // Only a simulation for UI tests; never a claim about a real recorder.
+  mock.eye.captureState = !mock.eye.captureMode ? "off"
+    : mockCaptureScenario === "pending" || mockCaptureScenario === "error" ? mockCaptureScenario
+    : mockScreenScenario === "releasing" ? "pending" : "released";
 }
 refreshMockVision();
 // Browser-only simulation; native builds use Rust's signed updater state.
@@ -541,6 +550,11 @@ async function mockCommand<T>(name: string, args?: Record<string, unknown>): Pro
       emitMock();
       return structuredClone(mock) as T;
     }
+    case "set_capture_mode":
+      mock.eye.captureMode = args?.enabled === true;
+      refreshMockVision();
+      emitMock();
+      return structuredClone(mock) as T;
     case "retry_color_vision":
       refreshMockVision();
       emitMock();

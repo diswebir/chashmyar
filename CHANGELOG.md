@@ -2,6 +2,13 @@
 
 Changes to the application are recorded here. Version headers describe source baselines; automatic release tags may differ when newer tags already exist.
 
+## 2.5.0 — capture-mode source candidate (not a published release)
+
+- Add manually enabled, session-only capture mode. It requests release of the app’s fullscreen system-menu and independent colour-vision effects and hides the dimmer, without changing saved settings. Normal warmth stays Gamma-only; effects resume according to the latest settings after capture mode is disabled.
+- Report pending, released and error separately. Released is acknowledgement of this app’s effect release and hidden dimmer, not proof of natural captured pixels or absence of other effects. No automatic OBS or screenshot detection is performed.
+- Coalesce sequenced native tray status updates to bound the queue. Fence foreground samples issued before a locked Color-Safe disable so overlapping lookups cannot revive a stale pause; this does not establish the cause of the previous intermittent report. Add policy, browser-mock and fake-worker handoff tests and a Persian manual Windows capture checklist.
+- Source-only candidate: no real Windows/Print Screen/OBS/GPU validation, installer, signature or publication is implied. The earlier intermittent-filter report still lacks a proven cause. See [UPDATE_2.5.0_FA.md](UPDATE_2.5.0_FA.md).
+
 ## 2.4.12 — stability source candidate (not a published release)
 
 ### Filter lifecycle, diagnostics and saved data

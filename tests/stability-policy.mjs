@@ -30,4 +30,16 @@ const lib = read('src-tauri/src/lib.rs');
 assert.ok(lib.indexOf('display::spawn_watchdog()') > 0 && lib.indexOf('display::spawn_watchdog()') < lib.indexOf('display::gamma_supported_probe()'), 'arm crash watchdog before the first display write');
 const watchdog = section(display, 'pub fn run_watchdog_mode() -> ! {', '#[cfg(not(windows))]\npub fn run_watchdog_mode()');
 assert.ok(watchdog.includes('watchdog_should_restore(wait.0)') && watchdog.includes('exiting without touching gamma'), 'failed/unexpected parent wait must not restore a live screen');
-console.log('PASS: 12 stability source-wiring assertions (not a Windows runtime test)');
+// All command paths that change the colour-safe switch must use the shared
+// locked recompute helper; disable must fence lookups issued earlier.
+const fg = read('src-tauri/src/foreground.rs');
+const fgRefresh = section(fg, 'pub fn refresh_cached_match(', '/// Publish a sampled foreground');
+assert.ok(fgRefresh.includes('!rt.settings.eye.color_safe_enabled') && fgRefresh.includes('let fence = blank_sample()')
+  && fgRefresh.includes('foreground_cache.observe(fence, false'), 'disable fences older native lookups under the runtime lock');
+for (const [a, b] of [
+  ['pub fn update_settings(', '/// Update only the fields'],
+  ['pub fn patch_settings(', '/* ------------------------------ eye protection'],
+  ['pub fn set_color_safe(', '#[tauri::command(async)]\npub fn whitelist_add']]) {
+  assert.ok(section(cmd, a, b).includes('foreground::refresh_cached_match(&mut rt)'), `${a} uses the fenced policy helper`);
+}
+console.log('PASS: 16 stability source-wiring assertions (not a Windows runtime test)');

@@ -77,6 +77,13 @@ pub fn current() -> Sample { blank_sample() }
 /// Re-evaluate a changed list/switch without waiting for the next poll. Call
 /// only while holding the runtime lock; this performs no native lookup.
 pub fn refresh_cached_match(rt: &mut crate::state::Runtime) {
+    if !rt.settings.eye.color_safe_enabled {
+        // Fence every lookup issued before this locked disable/refresh. An
+        // overlapping enable request may itself have begun its lookup earlier;
+        // neither it nor a slow old watcher may revive a stale pause later.
+        let fence = blank_sample();
+        rt.foreground_cache.observe(fence, false, &rt.settings.eye.color_safe_whitelist);
+    }
     rt.foreground_cache.recompute(rt.settings.eye.color_safe_enabled,
         &rt.settings.eye.color_safe_whitelist);
 }

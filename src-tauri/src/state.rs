@@ -372,6 +372,10 @@ pub struct EyeInfo {
     /// The overlay is hidden for the fullscreen handoff or an owned effect;
     /// do not render its tint again while this flag is set.
     pub screen_filter_covers_overlay: bool,
+    /// Temporary runtime request; never persisted in Settings.
+    pub capture_mode: bool,
+    /// Progress of releasing this app's software effects, not pixel proof.
+    pub capture_state: &'static str,
     /// Windows accepted display-capture exclusion for the overlay. Some
     /// capture methods can still ignore it; never interpret this as a guarantee.
     pub capture_excluded: bool,
@@ -407,6 +411,8 @@ pub struct Runtime {
     pub gamma_all_accepted: bool,
     pub gamma_applied: bool,
     pub scheduled: bool,
+    /// Session-only manual request; the next process launch starts off.
+    pub capture_mode: bool,
     /// Coordinates the legacy gamma/overlay and the optional screen matrix.
     pub screen_handoff: crate::screen_handoff::Handoff,
     /// Latest ordered foreground observation and colour-safe decision.
@@ -445,6 +451,7 @@ impl Runtime {
             gamma_all_accepted: true,
             gamma_applied: false,
             scheduled: false,
+            capture_mode: false,
             screen_handoff: crate::screen_handoff::Handoff::default(),
             foreground_cache: crate::foreground_match::ForegroundCache::default(),
             work_elapsed_seconds: 0,
@@ -499,6 +506,12 @@ impl Runtime {
                 screen_filter_status: self.screen_handoff.status(crate::color_filter::screen_status()).as_str(),
                 screen_filter_covers_overlay: self.screen_handoff.hides_overlay()
                     || crate::color_filter::screen_covers_overlay(),
+                capture_mode: self.capture_mode,
+                capture_state: crate::capture_policy::capture_state(
+                    self.capture_mode, crate::color_filter::fullscreen_release(),
+                    crate::color_filter::screen_covers_overlay(),
+                    crate::windows::overlay_hidden_confirmed(),
+                ).as_str(),
                 capture_excluded: crate::windows::capture_exclusion_active(),
                 effective_kelvin: crate::display::current_kelvin(),
                 target_kelvin: target,

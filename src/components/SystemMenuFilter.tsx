@@ -16,6 +16,7 @@ export default function SystemMenuFilter() {
     : status === "error" && eye.screenFilterCoversOverlay ? "تغییر افکت تأیید نشد؛ افکت قبلی ممکن است هنوز فعال باشد. برنامه دوباره تلاش می‌کند."
     : eye.screenFilterCoversOverlay && (!requested || !settings.eye.enabled || eye.whitelisted)
       ? "بازگردانی افکت تمام‌صفحه در جریان است؛ مسیر Gamma هنوز قطعی نیست."
+    : eye.captureMode ? "حالت ثبت فعال است؛ پوشش منوها موقتاً متوقف می‌شود."
     : !settings.eye.enabled ? "محافظ چشم خاموش است؛ این حالت نیز غیرفعال است."
     : eye.whitelisted ? "رنگ‌ایمن فعال است؛ این حالت موقتاً متوقف شد."
     : !requested ? "حالت تمام‌صفحه خاموش است؛ دما فقط از Gamma درخواست می‌شود."
@@ -25,7 +26,7 @@ export default function SystemMenuFilter() {
     : status === "error" ? "اعمال تمام‌صفحه یا انتقال امن Gamma ناموفق بود؛ مسیر Gamma و لایه تیرگی قبلی درخواست می‌شوند."
     : status === "unsupported" ? "این محیط فیلتر تمام‌صفحه ندارد؛ مسیر Gamma و لایه تیرگی قبلی درخواست می‌شوند."
     : "اکنون کاهش روشنایی یا گرما لازم نیست.";
-  const canRetry = requested && settings.eye.enabled && !eye.whitelisted && (status === "conflict" || status === "error");
+  const canRetry = !eye.captureMode && requested && settings.eye.enabled && !eye.whitelisted && (status === "conflict" || status === "error");
   return (
     <section className="space-y-2" data-testid="system-menu-filter">
       <Toggle

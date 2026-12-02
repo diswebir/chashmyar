@@ -9,6 +9,7 @@ use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::time::Duration;
 
 use crate::color_vision::{Profile, ScreenTarget, Status, Target};
+use crate::capture_policy::ReleaseState;
 #[cfg(any(windows, test))]
 use crate::color_vision::Controller;
 
@@ -29,6 +30,9 @@ static CONTROL: Mutex<Control> = Mutex::new(Control {
 static WAKE: Condvar = Condvar::new();
 static STATUS: AtomicU8 = AtomicU8::new(Status::Off as u8);
 static SCREEN_STATUS: AtomicU8 = AtomicU8::new(Status::Off as u8);
+// Covers every own or uncertain matrix, including vision-only effects. An
+// acknowledgement belongs only to the latest processed target revision.
+static FULLSCREEN_RELEASE: AtomicU8 = AtomicU8::new(ReleaseState::Released as u8);
 // True during acquisition and while our owned matrix contains the screen
 // effect. Suppress the overlay during that handoff to avoid double dimming.
 // On explicit failure/takeover it becomes false so the old overlay is used.
@@ -51,6 +55,7 @@ fn set_status(target: Target, status: Status) {
 pub fn status() -> Status { Status::from_u8(STATUS.load(Ordering::SeqCst)) }
 pub fn screen_status() -> Status { Status::from_u8(SCREEN_STATUS.load(Ordering::SeqCst)) }
 pub fn screen_covers_overlay() -> bool { SCREEN_COVERED.load(Ordering::SeqCst) }
+pub fn fullscreen_release() -> ReleaseState { ReleaseState::from_u8(FULLSCREEN_RELEASE.load(Ordering::SeqCst)) }
 fn inactive_status(target: Target) -> Status {
     if target.profile != Profile::Off && target.strength > 0 && target.paused { Status::Paused }
     else { Status::Off }
@@ -62,6 +67,9 @@ pub fn set_target(profile: Profile, strength: u32, paused: bool, screen: ScreenT
     let target = Target::new(profile, strength, paused).with_screen(screen);
     let mut ctl = lock_control();
     if ctl.stopped || ctl.target == target { return; }
+    // Invalidate before publishing the new target, while holding the same
+    // control lock used by the worker for its revision check.
+    FULLSCREEN_RELEASE.store(ReleaseState::Pending as u8, Ordering::SeqCst);
     ctl.target = target;
     ctl.revision = ctl.revision.saturating_add(1);
     if target.screen.wants_effect() { SCREEN_COVERED.store(true, Ordering::SeqCst); }
@@ -85,7 +93,9 @@ pub fn set_target(profile: Profile, strength: u32, paused: bool, screen: ScreenT
             set_status(target, Status::Unsupported);
         }
     } else {
+        // No worker started: this process has never acquired a matrix.
         set_status(target, inactive_status(target));
+        FULLSCREEN_RELEASE.store(ReleaseState::Released as u8, Ordering::SeqCst);
     }
 }
 
@@ -141,6 +151,14 @@ fn worker() {
         SCREEN_COVERED.store(controller.owns_screen_effect() || pending_screen, Ordering::SeqCst);
         if ctl.revision != revision { continue; } // stale operation: process latest immediately
         set_status(target, status);
+        let release = if target.wants_effect() {
+            ReleaseState::Pending
+        } else if matches!(status, Status::Off | Status::Paused) && !controller.owns_or_may_own_effect() {
+            ReleaseState::Released
+        } else {
+            ReleaseState::Error
+        };
+        FULLSCREEN_RELEASE.store(release as u8, Ordering::SeqCst);
         // A screen acquisition that failed without owning the matrix must NOT
         // retry by itself: the handoff may already be restoring warm gamma. A
         // later screen retry first neutralizes gamma again and republishes the
@@ -165,6 +183,12 @@ fn worker() {
     ctl.stopped = true;
     ctl.shutdown_ok = shutdown_ok && result.is_ok();
     SCREEN_COVERED.store(controller.owns_screen_effect(), Ordering::SeqCst);
+    let release = if ctl.shutdown_ok && !controller.owns_or_may_own_effect() {
+        ReleaseState::Released
+    } else {
+        ReleaseState::Error
+    };
+    FULLSCREEN_RELEASE.store(release as u8, Ordering::SeqCst);
     if !ctl.shutdown_ok { set_status(ctl.target, Status::RestoreError); }
     WAKE.notify_all();
 }

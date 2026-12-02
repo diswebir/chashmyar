@@ -251,6 +251,12 @@ impl<B: Backend> Controller<B> {
             || self.uncertain.is_some_and(|u| u.attempted_screen || u.before_screen)
     }
 
+    /// Capture mode must also wait for a vision-only matrix or a failed write
+    /// whose result is unreadable; neither is necessarily a screen warm effect.
+    pub fn owns_or_may_own_effect(&self) -> bool {
+        self.owned.is_some() || self.uncertain.is_some()
+    }
+
     /// Apply only against identity or our last matrix. If another effect is
     /// detected, never repeatedly fight it; an explicit retry or a changed
     /// selection is required. All get/set checks remain inherently racy.

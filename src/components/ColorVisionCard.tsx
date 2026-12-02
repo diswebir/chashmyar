@@ -31,7 +31,10 @@ export default function ColorVisionCard() {
   const profile = settings.eye.colorVisionProfile;
   const status = eye.colorVisionStatus ?? "off";
   const problem = status === "conflict" || status === "error" || status === "restoreError" || status === "unsupported";
-  const canRetry = (status === "conflict" || status === "error") && profile !== "off" && settings.eye.colorVisionStrength > 0;
+  const canRetry = !eye.captureMode && (status === "conflict" || status === "error") && profile !== "off" && settings.eye.colorVisionStrength > 0;
+  const statusText = eye.captureMode && status === "paused"
+    ? "حالت ثبت فعال است؛ کمک دید رنگی موقتاً متوقف شد."
+    : STATUS_TEXT[status] ?? STATUS_TEXT.error;
 
   return (
     <GlassCard>
@@ -105,7 +108,7 @@ export default function ColorVisionCard() {
             </div>
           </div>
           <div className={`rounded-2xl border p-3 text-[11px] leading-6 ${problem ? "border-amber-400/30 bg-amber-400/[0.06] text-amber-200" : "border-white/[0.07] bg-white/[0.02] text-slate-300"}`}>
-            <p role="status" aria-live="polite" data-testid="color-vision-status" data-status={status}>{t(STATUS_TEXT[status] ?? STATUS_TEXT.error)}</p>
+            <p role="status" aria-live="polite" data-testid="color-vision-status" data-status={status}>{t(statusText)}</p>
             {canRetry ? (
               <button type="button" className="btn btn-ghost mt-2 text-[11px]" data-testid="color-vision-retry" onClick={() => void retry()}>
                 <RefreshCw size={12} /> {t("تلاش دوباره")}

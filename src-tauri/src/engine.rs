@@ -64,6 +64,15 @@ fn refresh_inner(app: &AppHandle, shared: &Shared, request_fast_off: bool) -> Sn
         rt.gamma_all_accepted = gamma_all_accepted;
         let wants_screen = rt.settings.eye.cover_windows_menus && rt.settings.eye.enabled && !paused_by_whitelist
             && (brightness < 100 || target < display::NEUTRAL_KELVIN);
+        let wants_dimmer = crate::overlay_policy::needs_overlay(
+            rt.settings.eye.enabled, paused_by_whitelist, brightness,
+        );
+        // A user-controlled recording session temporarily releases this app's
+        // software effects without rewriting the chosen settings or interfering
+        // with other apps. Gamma remains the requested warmth path.
+        let capture_plan = crate::capture_policy::effect_plan(
+            rt.capture_mode, wants_screen, paused_by_whitelist, wants_dimmer,
+        );
         let neutral = if display::fullscreen_neutral_ready() {
             crate::screen_handoff::NeutralState::Ready
         } else if display::fullscreen_neutral_failed() {
@@ -73,7 +82,7 @@ fn refresh_inner(app: &AppHandle, shared: &Shared, request_fast_off: bool) -> Sn
         };
         // All hardware/window operations remain on their own workers. This
         // policy only publishes requests while holding the runtime mutex.
-        let handoff = rt.screen_handoff.step(wants_screen, neutral,
+        let handoff = rt.screen_handoff.step(capture_plan.screen, neutral,
             crate::color_filter::screen_status(), crate::color_filter::screen_covers_overlay(),
             windows::overlay_hidden_confirmed());
         if handoff.hold_gamma_neutral {
@@ -90,7 +99,7 @@ fn refresh_inner(app: &AppHandle, shared: &Shared, request_fast_off: bool) -> Sn
         crate::color_filter::set_target(
             crate::color_vision::Profile::parse(&rt.settings.eye.color_vision_profile),
             rt.settings.eye.color_vision_strength,
-            paused_by_whitelist,
+            capture_plan.pause_vision,
             screen,
         );
         rt.gamma_applied = crate::gamma_logic::reported_warmth(
@@ -98,9 +107,8 @@ fn refresh_inner(app: &AppHandle, shared: &Shared, request_fast_off: bool) -> Sn
             handoff.hold_gamma_neutral, target, display::current_kelvin(), display::NEUTRAL_KELVIN,
         );
 
-        let overlay_visible = crate::overlay_policy::needs_overlay(
-            rt.settings.eye.enabled, paused_by_whitelist, brightness,
-        ) && !handoff.hide_overlay && !crate::color_filter::screen_covers_overlay();
+        let overlay_visible = capture_plan.dimmer
+            && !handoff.hide_overlay && !crate::color_filter::screen_covers_overlay();
         // Publish only an atomic target while holding the runtime lock. Calling
         // synchronous native window getters here can deadlock the UI thread.
         windows::set_overlay_target(overlay_visible);
@@ -123,12 +131,16 @@ fn refresh_inner(app: &AppHandle, shared: &Shared, request_fast_off: bool) -> Sn
             gamma_all: snapshot.eye.gamma_all_accepted,
             screen_status: snapshot.eye.screen_filter_status,
             screen_covered: snapshot.eye.screen_filter_covers_overlay,
+            capture_mode: snapshot.eye.capture_mode,
+            capture_state: snapshot.eye.capture_state,
         };
         if let Some(changed) = FILTER_TRACE.lock().observe(snapshot.revision, trace) {
             crate::diag::log(changed.message());
         }
     }
     windows::ensure_overlay_worker(app);
+    // Outside the runtime lock: native menu setters can wait for the UI loop.
+    crate::tray::sync_capture_menu(&snapshot);
     let _ = app.emit(SNAPSHOT_EVENT, snapshot.clone());
     snapshot
 }

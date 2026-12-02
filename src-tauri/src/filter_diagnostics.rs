@@ -13,13 +13,15 @@ pub struct FilterTrace {
     pub gamma_all: bool,
     pub screen_status: &'static str,
     pub screen_covered: bool,
+    pub capture_mode: bool,
+    pub capture_state: &'static str,
 }
 impl FilterTrace {
     pub fn message(self) -> String {
-        format!("filter: enabled={} color_safe_paused={} scheduled={} requested={}K last_api={}K brightness={}% gamma_any={} gamma_all={} screen={} covered={}",
+        format!("filter: enabled={} color_safe_paused={} scheduled={} requested={}K last_api={}K brightness={}% gamma_any={} gamma_all={} screen={} covered={} capture={} capture_state={}",
             self.enabled, self.color_safe_paused, self.scheduled, self.requested_kelvin,
             self.last_api_kelvin, self.brightness, self.gamma_any, self.gamma_all,
-            self.screen_status, self.screen_covered)
+            self.screen_status, self.screen_covered, self.capture_mode, self.capture_state)
     }
 }
 
@@ -41,7 +43,8 @@ mod tests {
     use super::*;
     fn sample() -> FilterTrace { FilterTrace { enabled: true, color_safe_paused: false,
         scheduled: false, requested_kelvin: 3200, last_api_kelvin: 3200, brightness: 80,
-        gamma_any: true, gamma_all: true, screen_status: "off", screen_covered: false } }
+        gamma_any: true, gamma_all: true, screen_status: "off", screen_covered: false,
+        capture_mode: false, capture_state: "off" } }
     #[test]
     fn unchanged_ticks_are_coalesced_and_stale_revisions_are_ignored() {
         let mut tracker = TraceTracker::new();

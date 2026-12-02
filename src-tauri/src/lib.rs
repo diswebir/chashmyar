@@ -16,6 +16,7 @@
 pub mod analytics;
 pub mod analytics_record;
 pub mod commands;
+pub mod capture_policy;
 pub mod coalesced_signal;
 pub mod color_filter;
 pub mod color_vision;
@@ -29,6 +30,7 @@ pub mod foreground;
 pub mod foreground_match;
 pub mod idle;
 pub mod locker;
+pub mod latest_signal;
 pub mod overlay_policy;
 pub mod popup_layer;
 pub mod persistence;
@@ -239,6 +241,7 @@ pub fn run() {
             commands::set_brightness,
             commands::set_eye_enabled,
             commands::apply_profile,
+            commands::set_capture_mode,
             commands::retry_color_vision,
             commands::set_color_safe,
             commands::whitelist_add,

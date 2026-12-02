@@ -50,6 +50,7 @@ import { useUpdateStatus } from "../lib/updates";
 import UpdateCard from "../components/UpdateCard";
 import ColorVisionCard from "../components/ColorVisionCard";
 import SystemMenuFilter from "../components/SystemMenuFilter";
+import CaptureMode from "../components/CaptureMode";
 import AnalyticsTab from "../components/AnalyticsTab";
 import { EyeExerciseCanvas, STRETCHES, StretchIllustration } from "../components/exercises";
 import brandMark from "../../src-tauri/icons/128x128.png";
@@ -111,7 +112,7 @@ export default function SettingsWindow() {
   // An API acceptance is not proof of the physical display appearance. During
   // a handoff/restoration, do not pretend either temperature source is settled.
   const screenMatrixActive = eye.screenFilterStatus === "active" && eye.screenFilterCoversOverlay
-    && settings.eye.coverWindowsMenus && settings.eye.enabled && !eye.whitelisted;
+    && settings.eye.coverWindowsMenus && settings.eye.enabled && !eye.whitelisted && !eye.captureMode;
   const screenTransitioning = !screenMatrixActive && (eye.screenFilterCoversOverlay
     || (settings.eye.coverWindowsMenus && settings.eye.enabled && !eye.whitelisted
       && eye.screenFilterStatus === "pending"));
@@ -572,6 +573,7 @@ export default function SettingsWindow() {
                         to="#e2e8f0"
                       />
                       <SystemMenuFilter />
+                      <CaptureMode />
                       <div className="rounded-2xl border border-white/[0.07] bg-white/[0.02] p-3 text-[11px] leading-6 text-slate-400">
                         {t("وضعیت موتور رنگ:")}{" "}
                         <b data-testid="temperature-engine-status" role="status" aria-live="polite"
@@ -586,7 +588,9 @@ export default function SettingsWindow() {
                             : t("درخواست‌های Gamma پذیرفته شدند؛ اعمال رنگ تضمین نمی‌شود.")}
                         </b>
                         <p className="mt-2" data-testid="capture-exclusion-status">
-                          {eye.screenFilterCoversOverlay
+                          {eye.captureMode && eye.captureState === "released"
+                            ? t("در حالت ثبت، لایه تیرگی و افکت تمام‌صفحه چشم‌یار متوقف‌اند؛ نتیجه ضبط را بررسی کنید.")
+                            : eye.screenFilterCoversOverlay
                             ? t("پنهان‌سازی پنجره شامل افکت تمام‌صفحه نیست؛ تصویر و ضبط را با ابزار خود بررسی کنید.")
                             : eye.captureExcluded
                               ? t("لایه در روش‌های ضبط سازگار پنهان می‌شود؛ نتیجه را در ابزار ضبط خود بررسی کنید.")

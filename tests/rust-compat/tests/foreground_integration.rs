@@ -9,14 +9,19 @@ extern crate self as tauri;
 #[path = "../../../src-tauri/src/foreground_match.rs"] mod foreground_match;
 #[path = "../../../src-tauri/src/color_vision.rs"] mod color_vision;
 #[path = "../../../src-tauri/src/screen_handoff.rs"] mod screen_handoff;
+#[path = "../../../src-tauri/src/capture_policy.rs"] mod capture_policy;
 mod diag { pub fn log<T: AsRef<str>>(_: T) {} }
 mod analytics { pub fn epoch() -> u64 { 0 } }
 mod display { pub const NEUTRAL_KELVIN: u32 = 6500; pub fn current_kelvin() -> u32 { NEUTRAL_KELVIN } }
-mod windows { pub fn capture_exclusion_active() -> bool { false } }
+mod windows {
+    pub fn capture_exclusion_active() -> bool { false }
+    pub fn overlay_hidden_confirmed() -> bool { true }
+}
 mod color_filter {
     pub fn status() -> super::color_vision::Status { super::color_vision::Status::Off }
     pub fn screen_status() -> super::color_vision::Status { super::color_vision::Status::Off }
     pub fn screen_covers_overlay() -> bool { false }
+    pub fn fullscreen_release() -> super::capture_policy::ReleaseState { super::capture_policy::ReleaseState::Released }
 }
 mod engine {
     pub type Shared = std::sync::Arc<parking_lot::Mutex<super::state::Runtime>>;
@@ -81,4 +86,36 @@ fn slow_old_lookup_cannot_overwrite_a_newer_sample_or_concurrent_settings() {
     release_tx.send(()).unwrap();
     old.join().unwrap();
     assert_eq!(rt.lock().snapshot().eye.whitelisted_app.as_deref(), Some("DevTools"));
+}
+
+#[test]
+fn disable_fences_inflight_lookups_even_when_reenable_started_before_disable() {
+    // Use the real issuer and refresh glue, not manually assigned sequence
+    // numbers. An enabling IPC may begin its lookup before a concurrent off
+    // command commits; another watcher lookup can start in the meantime.
+    let mut rt = runtime();
+    let mut initial = foreground::current();
+    initial.process = Some("figma.exe".into()); initial.title = Some("Design".into());
+    assert!(foreground::cache_info(&mut rt, initial));
+    assert!(rt.snapshot().eye.whitelisted);
+    let reenable_lookup_started_early = foreground::current();
+    let mut pre_disable_watcher = foreground::current();
+    pre_disable_watcher.process = Some("figma.exe".into());
+    pre_disable_watcher.title = Some("Design".into());
+
+    // This is the common runtime helper used by all settings command paths.
+    rt.settings.eye.color_safe_enabled = false;
+    foreground::refresh_cached_match(&mut rt);
+    assert!(!rt.snapshot().eye.whitelisted);
+    rt.settings.eye.color_safe_enabled = true;
+    assert!(!foreground::cache_info(&mut rt, reenable_lookup_started_early),
+        "enable lookup that began before disable must be fenced");
+    foreground::refresh_cached_match(&mut rt);
+    assert!(!foreground::cache_info(&mut rt, pre_disable_watcher),
+        "a watcher lookup begun before disable must not reapply a stale pause");
+    assert!(!rt.snapshot().eye.whitelisted);
+    let mut fresh = foreground::current();
+    fresh.process = Some("figma.exe".into()); fresh.title = Some("Design".into());
+    assert!(foreground::cache_info(&mut rt, fresh));
+    assert!(rt.snapshot().eye.whitelisted);
 }

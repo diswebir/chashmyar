@@ -5,6 +5,7 @@
 
 #[path = "../../../src-tauri/src/color_vision.rs"] mod color_vision;
 #[path = "../../../src-tauri/src/color_filter.rs"] mod color_filter;
+#[path = "../../../src-tauri/src/capture_policy.rs"] mod capture_policy;
 #[path = "../../../src-tauri/src/gamma_logic.rs"] mod gamma_logic;
 #[path = "../../../src-tauri/src/display.rs"] mod display;
 #[path = "../../../src-tauri/src/overlay_policy.rs"] mod overlay_policy;
@@ -19,28 +20,31 @@ use std::time::{Duration, Instant};
 struct Simulation {
     handoff: Handoff,
     overlay_hidden: bool,
+    capture: bool,
+    profile: Profile,
 }
 impl Simulation {
-    fn new() -> Self { Self { handoff: Handoff::default(), overlay_hidden: false } }
+    fn new() -> Self { Self { handoff: Handoff::default(), overlay_hidden: false, capture: false, profile: Profile::Off } }
     fn status(&self) -> Status { self.handoff.status(color_filter::screen_status()) }
     fn tick(&mut self, cover: bool, brightness: u32, kelvin: u32) {
         let neutral = if display::fullscreen_neutral_ready() { NeutralState::Ready }
             else if display::fullscreen_neutral_failed() { NeutralState::Failed }
             else { NeutralState::Pending };
         let wanted = cover && (brightness < 100 || kelvin < 6500);
-        let d = self.handoff.step(wanted, neutral, color_filter::screen_status(),
+        let plan = capture_policy::effect_plan(self.capture, wanted, false,
+            overlay_policy::needs_overlay(true, false, brightness));
+        let d = self.handoff.step(plan.screen, neutral, color_filter::screen_status(),
             color_filter::screen_covers_overlay(), self.overlay_hidden);
         if d.hold_gamma_neutral { display::hold_neutral_for_fullscreen(100); }
         else { display::set_target(kelvin, 100); }
-        color_filter::set_target(Profile::Off, 0, false, ScreenTarget::new(d.request_screen, brightness, kelvin));
+        color_filter::set_target(self.profile, 60, plan.pause_vision, ScreenTarget::new(d.request_screen, brightness, kelvin));
         let covered = color_filter::screen_covers_overlay();
         if display::target_kelvin() < 6500 {
             assert!(!covered, "never resume this app's warm Gamma over an owned/pending screen effect");
         }
         // Model a window worker that applies the latest hide/show request and
         // publishes its confirmation only for the *next* handoff decision.
-        let legacy_overlay_visible = overlay_policy::needs_overlay(true, false, brightness)
-            && !d.hide_overlay && !covered;
+        let legacy_overlay_visible = plan.dimmer && !d.hide_overlay && !covered;
         self.overlay_hidden = !legacy_overlay_visible;
         if covered && color_filter::screen_status() == Status::Active {
             assert!(display::fullscreen_neutral_ready(), "screen acquisition requires the serialized neutral ack");
@@ -151,6 +155,43 @@ fn real_workers_handoff_fallback_retry_and_restore_without_own_double_tint() {
         |s| !color_filter::screen_covers_overlay() && display::target_kelvin() == 2700 && !s.overlay_hidden);
     m::DELAY_MS.store(0, Ordering::SeqCst);
     assert_eq!(*m::CURRENT.lock().unwrap(), IDENTITY);
+
+    // Actual worker + handoff + shared capture policy, still with fake drivers.
+    // Both vision and screen must be removed; a failed restore must neither
+    // resume warm Gamma over it nor claim that app effects have been released.
+    sim.profile = Profile::Deuteranopia;
+    sim.until("screen and vision before capture", true, 70, 3000, 4000,
+        |s| s.status() == Status::Active && color_filter::status() == Status::Active);
+    sim.capture = true;
+    m::FAIL_WRITE.store(true, Ordering::SeqCst);
+    sim.until("capture release fails", true, 70, 3000, 2000,
+        |_| color_filter::fullscreen_release() == capture_policy::ReleaseState::Error);
+    assert!(sim.overlay_hidden);
+    assert_eq!(display::target_kelvin(), 6500);
+    assert_eq!(capture_policy::capture_state(true, color_filter::fullscreen_release(),
+        color_filter::screen_covers_overlay(), sim.overlay_hidden), capture_policy::CaptureState::Error);
+    m::FAIL_WRITE.store(false, Ordering::SeqCst);
+    sim.until("capture release succeeds", true, 70, 3000, 4000,
+        |s| capture_policy::capture_state(true, color_filter::fullscreen_release(),
+            color_filter::screen_covers_overlay(), s.overlay_hidden) == capture_policy::CaptureState::Released);
+    assert_eq!(*m::CURRENT.lock().unwrap(), IDENTITY);
+    assert!(sim.overlay_hidden, "capture mode never re-shows the ordinary dimmer");
+    sim.until("legacy Gamma resumes during capture", true, 55, 3200, 2000,
+        |_| display::target_kelvin() == 3200);
+    assert_eq!(color_filter::fullscreen_release(), capture_policy::ReleaseState::Released);
+    assert_eq!(*m::CURRENT.lock().unwrap(), IDENTITY);
+    assert!(sim.overlay_hidden);
+
+    // Leaving the session restores the latest choices, not an old copy from
+    // when capture began; acquisition still waits for neutral Gamma and hide.
+    sim.capture = false;
+    sim.until("latest screen and vision resume", true, 55, 3200, 4000,
+        |s| s.status() == Status::Active && color_filter::status() == Status::Active);
+    let expected = Target::new(Profile::Deuteranopia, 60, false)
+        .with_screen(ScreenTarget::new(true, 55, 3200));
+    assert!(color_vision::same_matrix(&m::CURRENT.lock().unwrap(), &color_vision::combined_matrix(expected)));
+    sim.until("capture test final restore", false, 100, 6500, 4000,
+        |_| !color_filter::screen_covers_overlay());
     assert!(color_filter::stop_and_restore());
     assert!(display::stop_and_restore_gamma());
 }

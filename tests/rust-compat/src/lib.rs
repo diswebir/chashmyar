@@ -26,17 +26,24 @@ mod color_vision;
 #[cfg(test)]
 #[path = "../../../src-tauri/src/screen_handoff.rs"]
 mod screen_handoff;
+#[cfg(test)]
+#[path = "../../../src-tauri/src/capture_policy.rs"]
+mod capture_policy;
 #[cfg(test)] mod color_filter {
     pub fn status() -> super::color_vision::Status { super::color_vision::Status::Off }
     pub fn screen_status() -> super::color_vision::Status { super::color_vision::Status::Off }
     pub fn screen_covers_overlay() -> bool { false }
+    pub fn fullscreen_release() -> super::capture_policy::ReleaseState { super::capture_policy::ReleaseState::Released }
 }
 #[cfg(test)] mod analytics { pub fn epoch() -> u64 { 0 } }
 #[cfg(test)] mod display {
     pub const NEUTRAL_KELVIN: u32 = 6500;
     pub fn current_kelvin() -> u32 { NEUTRAL_KELVIN }
 }
-#[cfg(test)] mod windows { pub fn capture_exclusion_active() -> bool { false } }
+#[cfg(test)] mod windows {
+    pub fn capture_exclusion_active() -> bool { false }
+    pub fn overlay_hidden_confirmed() -> bool { true }
+}
 
 #[cfg(test)]
 mod tests {
@@ -71,6 +78,37 @@ mod tests {
         let snap = rt.snapshot();
         assert!(!snap.eye.whitelisted);
         assert_eq!((snap.eye.target_kelvin, snap.eye.effective_brightness), (3200, 80));
+    }
+
+    #[test]
+    fn capture_is_session_only_and_never_rewrites_saved_eye_choices() {
+        use super::state::{Runtime, Settings};
+        let mut settings = Settings::default();
+        settings.eye.cover_windows_menus = true;
+        settings.eye.color_vision_profile = "deuteranopia".into();
+        settings.eye.kelvin = 3100;
+        settings.eye.brightness = 70;
+        let original = serde_json::to_value(&settings).unwrap();
+        let mut rt = Runtime::new(settings);
+        assert!(!rt.capture_mode);
+        assert_eq!(rt.snapshot().eye.capture_state, "off");
+        rt.capture_mode = true;
+        let during = rt.snapshot();
+        assert!(during.eye.capture_mode);
+        assert_eq!(during.eye.capture_state, "released"); // platform stubs, not a pixel test
+        assert_eq!(serde_json::to_value(&rt.settings).unwrap(), original);
+        // Changing preferences during a session takes effect only under the
+        // temporary override; the latest preferences survive its removal.
+        rt.settings.eye.brightness = 55;
+        rt.capture_mode = false;
+        assert_eq!(rt.snapshot().eye.capture_state, "off");
+        assert_eq!(rt.settings.eye.brightness, 55);
+        assert!(rt.settings.eye.cover_windows_menus);
+        assert_eq!(rt.settings.eye.color_vision_profile, "deuteranopia");
+        let restarted = Runtime::new(rt.settings.clone());
+        assert!(!restarted.capture_mode);
+        assert!(restarted.settings.eye.cover_windows_menus);
+        assert!(!serde_json::to_value(&restarted.settings).unwrap()["eye"].as_object().unwrap().contains_key("captureMode"));
     }
 
     #[test]

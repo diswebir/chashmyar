@@ -70,7 +70,7 @@ for (const api of ['MagInitialize', 'MagGetFullscreenColorEffect', 'MagSetFullsc
 }
 ok(colorFilter.includes('#[cfg(all(windows, not(test)))]') && colorFilter.includes('#[cfg(test)]'), 'native backend is isolated from standalone fake-driver tests');
 const colorTarget = sliceBetween(engine, 'crate::color_filter::set_target(', ');');
-ok(colorTarget.includes('color_vision_profile') && colorTarget.includes('color_vision_strength') && colorTarget.includes('paused_by_whitelist'), 'vision target uses saved settings and color-safe state');
+ok(colorTarget.includes('color_vision_profile') && colorTarget.includes('color_vision_strength') && colorTarget.includes('capture_plan.pause_vision'), 'vision target uses saved settings and the combined color-safe/capture decision');
 ok(!colorTarget.includes('eye.enabled') && colorTarget.includes('screen,'), 'colour vision stays independent while screen target shares the same worker');
 ok(engine.includes('cover_windows_menus && rt.settings.eye.enabled && !paused_by_whitelist'), 'optional fullscreen dimmer follows eye switch and color-safe');
 const handoff = read('src-tauri/src/screen_handoff.rs');

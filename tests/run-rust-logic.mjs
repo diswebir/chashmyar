@@ -14,6 +14,8 @@ try {
     ['filter_diagnostics', 'src-tauri/src/filter_diagnostics.rs'],
     ['shutdown_once', 'src-tauri/src/shutdown_once.rs'],
     ['color_vision', 'src-tauri/src/color_vision.rs'],
+    ['capture_policy', 'src-tauri/src/capture_policy.rs'],
+    ['latest_signal', 'src-tauri/src/latest_signal.rs'],
     ['color_filter_worker', 'tests/color-filter-worker.rs'],
     ['screen_handoff', 'tests/screen-handoff.rs'],
     ['coalesced_signal', 'src-tauri/src/coalesced_signal.rs'],

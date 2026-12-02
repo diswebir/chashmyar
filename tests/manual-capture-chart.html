@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>الگوی آزمایش ثبت رنگ — چشم‌یار</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #eeeeee; color: #111111; font: 16px/1.8 system-ui, sans-serif; }
+  main { max-width: 1100px; margin: 30px auto; padding: 22px; background: #ffffff; border: 1px solid #999999; }
+  h1 { margin: 0 0 6px; font-size: 24px; }
+  p { margin: 6px 0 16px; }
+  .chart { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .swatch { min-height: 145px; border: 1px solid #555555; display: flex; align-items: end; }
+  .label { margin: 8px; padding: 2px 8px; background: #ffffff; color: #111111; border: 1px solid #555555; direction: ltr; }
+  @media (max-width: 650px) { .chart { grid-template-columns: repeat(2, 1fr); } }
+</style>
+</head>
+<body><main>
+<h1>الگوی ثابت آزمایش اسکرین‌شات و ضبط</h1>
+<p>این صفحه آفلاین است. روی قسمت مرکزی هر مربع نمونه بگیرید، نه برچسب یا حاشیه. رنگ‌ها در عکس Print Screen با خاموش یا روشن‌بودن حالت ثبت مقایسه شوند؛ ضبط فشردهٔ OBS ممکن است دقیقاً همین اعداد را ندهد.</p>
+<div class="chart">
+  <div class="swatch" style="background:#ffffff"><span class="label">White #FFFFFF</span></div>
+  <div class="swatch" style="background:#808080"><span class="label">Gray #808080</span></div>
+  <div class="swatch" style="background:#000000"><span class="label">Black #000000</span></div>
+  <div class="swatch" style="background:#ff0000"><span class="label">Red #FF0000</span></div>
+  <div class="swatch" style="background:#00ff00"><span class="label">Green #00FF00</span></div>
+  <div class="swatch" style="background:#0000ff"><span class="label">Blue #0000FF</span></div>
+</div>
+<p>هیچ تصویر یا داده‌ای از صفحه خوانده، ذخیره یا ارسال نمی‌شود. برای اجرای کامل مقایسه، <code>UPDATE_2.5.0_FA.md</code> را بخوانید.</p>
+</main></body></html>

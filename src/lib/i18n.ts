@@ -22,6 +22,21 @@ export type Theme = "dark" | "light";
 
 /** Strings added in v2.1 that do not appear in the generated dictionary. */
 const EXTRA: Record<string, string> = {
+  // Session-only recording preparation. The app does not promise actual pixels.
+  "عکس و ضبط صفحه": "Screenshots and recording",
+  "حالت ثبت تصویر (موقت)": "Temporary capture mode",
+  "برای Print Screen یا OBS دستی روشن کنید؛ پس از پایان خاموش کنید.": "Turn on manually for Print Screen or OBS; turn off when finished.",
+  "تا زمان خاموش‌کردن، برنامه توقف پوشش منوها، تیرگی نرم‌افزاری و کمک دید رنگی چشم‌یار را درخواست می‌کند؛ گرما همچنان از Gamma درخواست می‌شود. تنظیمات ذخیره‌شده تغییر نمی‌کنند.": "Until turned off, the app requests suspension of ChashmYar's menu coverage, software dimming and colour-vision assistance; warmth is still requested via Gamma. Saved settings do not change.",
+  "این حالت ضبط را خودکار تشخیص نمی‌دهد و با راه‌اندازی دوباره برنامه خاموش می‌شود.": "Recording is not detected automatically; the mode turns off when the app restarts.",
+  "توقف افکت تمام‌صفحه تأیید نشد؛ فعلاً عکس نگیرید یا ضبط را شروع نکنید.": "Stopping the full-screen effect could not be confirmed; do not take a screenshot or start recording yet.",
+  "در حال توقف افکت‌ها؛ پیش از عکس یا ضبط منتظر بمانید.": "Stopping app effects; wait before capturing or recording.",
+  "افکت تمام‌صفحه و لایه تیرگی چشم‌یار متوقف شدند. یک عکس یا ویدئوی کوتاه آزمایشی را بررسی کنید؛ نتیجه تضمین نمی‌شود.": "ChashmYar's full-screen effect and dimmer have stopped. Check a test screenshot or short recording; the result is not guaranteed.",
+  "خاموش است؛ افکت تمام‌صفحه ممکن است در عکس یا ویدئو ثبت شود.": "Off; the full-screen effect may appear in screenshots or recordings.",
+  "فیلترهای دیگر، Gamma، HDR و روش ضبط ممکن است خروجی را تغییر دهند. در صورت باقی‌ماندن ته‌رنگ، محافظ چشم را موقتاً خاموش و دوباره آزمایش کنید.": "Other filters, Gamma, HDR and the capture method can affect the result. If a tint remains, temporarily turn off eye protection and test again.",
+  "پیش‌نمایش مرورگر فقط وضعیت را شبیه‌سازی می‌کند و عکسی از نمایشگر نمی‌گیرد.": "The browser preview only simulates status and does not capture the display.",
+  "حالت ثبت فعال است؛ پوشش منوها موقتاً متوقف می‌شود.": "Capture mode is on; menu coverage is temporarily suspended.",
+  "حالت ثبت فعال است؛ کمک دید رنگی موقتاً متوقف شد.": "Capture mode is on; colour-vision assistance is temporarily suspended.",
+  "در حالت ثبت، لایه تیرگی و افکت تمام‌صفحه چشم‌یار متوقف‌اند؛ نتیجه ضبط را بررسی کنید.": "In capture mode, ChashmYar's dimmer and full-screen effect are stopped; verify the recording.",
   // Optional system-wide replacement for the ordinary overlay.
   "پوشش منوهای ویندوز (آزمایشی)": "Cover Windows menus (experimental)",
   "برای پایداری بیشتر گرما و تیرگی روی استارت و ویجت؛ پیش‌فرض خاموش است.": "For steadier warmth and dimming over Start and the widget; off by default.",

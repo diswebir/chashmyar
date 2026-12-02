@@ -155,6 +155,14 @@ pub fn apply_profile(app: AppHandle, shared: State<'_, Shared>, profile: String)
     snapshot
 }
 
+/// Session-only capture preparation. This never modifies or saves the user's
+/// chosen screen/vision settings; another explicit toggle restores that policy.
+#[tauri::command(async)]
+pub fn set_capture_mode(app: AppHandle, shared: State<'_, Shared>, enabled: bool) -> Snapshot {
+    shared.lock().capture_mode = enabled;
+    engine::refresh(&app, shared.inner())
+}
+
 /* ------------------------- colour-vision assistance ------------------------ */
 
 #[tauri::command(async)]

@@ -10,7 +10,7 @@ export default function DimmerOverlayWindow() {
   const settings = useAppStore((s) => s.snapshot.settings);
 
   // Hide this dimming layer before the opt-in fullscreen matrix is acquired.
-  const active = settings.eye.enabled && !eye.whitelisted && !eye.screenFilterCoversOverlay;
+  const active = settings.eye.enabled && !eye.whitelisted && !eye.captureMode && !eye.screenFilterCoversOverlay;
   const dim = active ? ((100 - eye.effectiveBrightness) / 100) * 0.88 : 0;
   // Keep the historical zero-as-default behavior and saved long durations in
   // sync with the Gamma worker; they may be custom settings from older builds.

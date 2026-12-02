@@ -35,6 +35,7 @@ interface AppStore {
   setBrightness: (brightness: number) => Promise<void>;
   setEyeEnabled: (enabled: boolean) => Promise<void>;
   applyProfile: (profile: Settings["eye"]["profile"]) => Promise<void>;
+  setCaptureMode: (enabled: boolean) => Promise<void>;
 
   setColorSafe: (enabled: boolean) => Promise<void>;
   retryColorVision: () => Promise<void>;
@@ -93,6 +94,8 @@ const empty: AppSnapshot = {
     colorVisionStatus: "off",
     screenFilterStatus: "off",
     screenFilterCoversOverlay: false,
+    captureMode: false,
+    captureState: "off",
     captureExcluded: false,
     effectiveKelvin: DEFAULT_SETTINGS.eye.kelvin,
     targetKelvin: DEFAULT_SETTINGS.eye.kelvin,
@@ -143,6 +146,7 @@ export const useAppStore = create<AppStore>((set, get) => {
   setBrightness: async (brightness) => acceptSnapshot(await call<AppSnapshot>("set_brightness", { brightness })),
   setEyeEnabled: async (enabled) => acceptSnapshot(await call<AppSnapshot>("set_eye_enabled", { enabled })),
   applyProfile: async (profile) => acceptSnapshot(await call<AppSnapshot>("apply_profile", { profile })),
+  setCaptureMode: async (enabled) => acceptSnapshot(await call<AppSnapshot>("set_capture_mode", { enabled })),
 
   setColorSafe: async (enabled) => acceptSnapshot(await call<AppSnapshot>("set_color_safe", { enabled })),
   retryColorVision: async () => acceptSnapshot(await call<AppSnapshot>("retry_color_vision")),
